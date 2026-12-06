@@ -39,7 +39,7 @@ jobs:
         with:
           tag_name: latest
           name: Latest build
-          body: Newest build of `main`. Unsigned: use Open Anyway in System Settings → Privacy & Security on first launch.
+          body: "Newest build of main. Unsigned build: use Open Anyway in System Settings, Privacy & Security, on first launch."
           prerelease: false
           files: MacXRDisplay-macOS.zip
 
