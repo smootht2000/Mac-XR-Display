@@ -283,6 +283,42 @@ final class WindowKeeper {
         }
     }
 
+    /// Windows stranded on the Mac's own (blacked-out) screens: move each onto the glasses screen
+    /// `preferred` (the one you're using; first screen if nil), keeping its place and size relative to
+    /// its screen. Only visible, ordinary windows; full-screen ones (their own Space) are left alone.
+    func gatherFromMac(macDisplays: Set<CGDirectDisplayID>, to screens: [(index: Int, id: CGDirectDisplayID)],
+                       preferred: Int?, completion: @escaping (Int) -> Void) {
+        guard WindowKeeper.isTrusted, !suspended, !macDisplays.isEmpty,
+              let target = screens.first(where: { $0.index == preferred }) ?? screens.first else { completion(0); return }
+        let tb = CGDisplayBounds(target.id)
+        var jobs: [(pid: pid_t, id: CGWindowID, target: CGRect)] = []
+        for w in liveWindows(onScreenOnly: true) {
+            let c = CGPoint(x: w.bounds.midX, y: w.bounds.midY)
+            guard let from = macDisplays.first(where: { CGDisplayBounds($0).contains(c) }) else { continue }
+            let fb = CGDisplayBounds(from)
+            guard fb.width > 0, fb.height > 0 else { continue }
+            if abs(w.bounds.width - fb.width) < 1 && abs(w.bounds.height - fb.height) < 1 { continue }   // full screen
+            var r = CGRect(x: tb.minX + (w.bounds.minX - fb.minX) / fb.width * tb.width,
+                           y: tb.minY + (w.bounds.minY - fb.minY) / fb.height * tb.height,
+                           width: min(w.bounds.width, tb.width), height: min(w.bounds.height, tb.height))
+            r.origin.x = min(max(r.minX, tb.minX), tb.maxX - r.width)
+            r.origin.y = min(max(r.minY, tb.minY), tb.maxY - r.height)
+            jobs.append((w.pid, w.id, r))
+        }
+        guard !jobs.isEmpty else { completion(0); return }
+        axQueue.async { [weak self] in
+            guard let self else { return }
+            var moved = 0
+            for j in jobs {
+                if let win = self.axWindow(pid: j.pid, windowID: j.id) { self.move(win, to: j.target); moved += 1 }
+            }
+            DispatchQueue.main.async {
+                if moved > 0 { Log.info("Moved \(moved) window(s) from the blacked-out Mac screen to glasses screen \(target.index)") }
+                completion(moved)
+            }
+        }
+    }
+
     /// Test hook: move every remembered window onto `display` (as macOS does when screens vanish).
     func debugEvict(to display: CGDirectDisplayID, completion: @escaping () -> Void) {
         let list = Array(entries.values)

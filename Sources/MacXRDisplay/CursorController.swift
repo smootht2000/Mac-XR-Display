@@ -7,6 +7,8 @@ import CoreGraphics
 ///     (back to where you last left it on that screen). Never while dragging or while you're moving the mouse.
 final class CursorController {
     var guardDisplay: CGDirectDisplayID?
+    /// Blacked-out Mac displays: the pointer can't be seen there, so keep it on the glasses' screens.
+    var blockedDisplays: Set<CGDirectDisplayID> = []
     var gazeFollowEnabled = true
     var dwellSeconds: Double = 0.22
     /// Called after the cursor jumps to a screen because you looked at it (index, display).
@@ -52,6 +54,14 @@ final class CursorController {
             return nil
         }
 
+        // 1b. Blacked-out Mac display: wall it off like the glasses' own display.
+        if !blockedDisplays.isEmpty, blockedDisplays.contains(where: { DisplayBoundsCache.bounds($0).contains(loc) }),
+           let target = CursorController.nearestPoint(to: loc, excluding: blockedDisplays.union([guardDisplay].compactMap { $0 }),
+                                                      within: screens.map(\.id)) {
+            warp(to: target, now: now)
+            return nil
+        }
+
         let cursorIndex = screens.first { DisplayBoundsCache.bounds($0.id).contains(loc) }?.index
 
         // 2. Gaze follow.
@@ -92,11 +102,16 @@ final class CursorController {
 
     /// Closest point to `p` on any active display other than `excluded` (1 pt inside its edge).
     static func nearestPoint(to p: CGPoint, excluding excluded: CGDirectDisplayID) -> CGPoint? {
+        nearestPoint(to: p, excluding: [excluded], within: nil)
+    }
+
+    /// Same, excluding several displays and optionally limited to the given ones.
+    static func nearestPoint(to p: CGPoint, excluding excluded: Set<CGDirectDisplayID>, within: [CGDirectDisplayID]?) -> CGPoint? {
         var ids = [CGDirectDisplayID](repeating: 0, count: 16)
         var n: UInt32 = 0
         CGGetActiveDisplayList(16, &ids, &n)
         var best: (CGPoint, CGFloat)?
-        for id in ids.prefix(Int(n)) where id != excluded {
+        for id in ids.prefix(Int(n)) where !excluded.contains(id) && (within?.contains(id) ?? true) {
             let b = DisplayBoundsCache.bounds(id).insetBy(dx: 1, dy: 1)
             guard b.width > 0, b.height > 0 else { continue }
             let q = CGPoint(x: min(max(p.x, b.minX), b.maxX), y: min(max(p.y, b.minY), b.maxY))

@@ -8,6 +8,8 @@ final class PrivacyBlackout {
     private var windows: [CGDirectDisplayID: NSWindow] = [:]
 
     var isShowing: Bool { !windows.isEmpty }
+    /// The Mac displays currently covered.
+    var coveredDisplays: Set<CGDirectDisplayID> { Set(windows.keys) }
 
     /// Show a cover on every physical display except the glasses, or remove all covers.
     func update(active: Bool, glasses: CGDirectDisplayID?) {

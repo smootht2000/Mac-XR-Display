@@ -98,6 +98,7 @@ final class AppController: ObservableObject {
             Log.info("Privacy blackout \(active ? "ON" : "off"): \(why)")
         }
         privacy.update(active: active, glasses: glassesDisplayID)
+        cursor.blockedDisplays = privacy.coveredDisplays
     }
     private var lastPrivacyState = ""
     private let windows = WindowKeeper()
@@ -1498,6 +1499,10 @@ final class AppController: ObservableObject {
         }
         if screensUp, settings.windowMemory, tickCount % 1800 == 0 { windows.save() }             // every 30 s
         if tickCount % 30 == 0 { updatePrivacy() }   // follows screens coming and going
+        // Apps/dialogs that open on the blacked-out Mac screen can't be seen: pull them onto the glasses.
+        if screensUp, privacy.isShowing, tickCount % 60 == 30, !typing {
+            windows.gatherFromMac(macDisplays: privacy.coveredDisplays, to: screens, preferred: live.cursorScreen) { _ in }
+        }
         if tickCount % 60 == 0 {
             let trusted = WindowKeeper.isTrusted
             if trusted != accessibilityGranted {
