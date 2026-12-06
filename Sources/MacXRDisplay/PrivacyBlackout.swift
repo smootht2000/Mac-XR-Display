@@ -17,11 +17,13 @@ final class PrivacyBlackout {
             guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
                   id != glasses, !VirtualDisplayManager.isVirtual(id) else { continue }
             wanted.insert(id)
+            if windows[id] == nil { Log.info("Privacy blackout: covering display \(id) \(screen.frame)") }
             let w = windows[id] ?? makeWindow()
             windows[id] = w
             if w.frame != screen.frame { w.setFrame(screen.frame, display: true) }
             if !w.isVisible { w.orderFrontRegardless() }
         }
+        if wanted.isEmpty { Log.info("Privacy blackout: no Mac display found to cover (screens: \(NSScreen.screens.count))") }
         for (id, w) in windows where !wanted.contains(id) {
             w.orderOut(nil)
             windows[id] = nil

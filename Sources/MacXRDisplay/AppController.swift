@@ -92,8 +92,14 @@ final class AppController: ObservableObject {
     private func updatePrivacy() {
         let active = settings.blankMacScreen && !preview && !glassesOff
             && glassesDisplayID != nil && !virtualDisplays.screens.isEmpty
+        let why = "enabled=\(settings.blankMacScreen) preview=\(preview) glassesOff=\(glassesOff) glassesDisplay=\(glassesDisplayID.map { String($0) } ?? "none") virtualScreens=\(virtualDisplays.screens.count)"
+        if why != lastPrivacyState {
+            lastPrivacyState = why
+            Log.info("Privacy blackout \(active ? "ON" : "off"): \(why)")
+        }
         privacy.update(active: active, glasses: glassesDisplayID)
     }
+    private var lastPrivacyState = ""
     private let windows = WindowKeeper()
     private var tickCount = 0
     private var slowSeconds = 0
