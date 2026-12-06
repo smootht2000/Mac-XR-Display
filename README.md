@@ -24,12 +24,26 @@ space around you.
 
 ## Getting started
 
-1. Build and install (see [Building](#building)), then open the app. It lives in the menu bar.
+1. Get the app (see [Download](#download) or [Building](#building)), then open it. It lives in the menu bar.
 2. Plug in the glasses. If macOS offers mirror or extend, either is fine; the app switches the
    glasses to extended itself.
 3. Grant Screen Recording when asked. The setup assistant walks through the rest.
 4. Drag a window off the edge of your Mac screen (the top, by default) onto a glasses screen.
 5. Look straight ahead and press **⌃⌥R** to recenter.
+
+## Download
+
+GitHub builds the app automatically on every push to `main`.
+
+1. Open the repository's **Actions** tab and click the latest green **Build macOS app** run.
+2. Under **Artifacts**, download **MacXRDisplay-macOS** and unzip it.
+3. Move `MacXRDisplay.app` to Applications.
+4. The build is unsigned. On first launch use **System Settings → Privacy & Security → Open Anyway**,
+   or run `xattr -dr com.apple.quarantine /Applications/MacXRDisplay.app`.
+5. Allow **Screen Recording** when asked. Because each build is signed ad hoc, macOS asks again
+   after you install a newer build.
+
+Pushing a version tag such as `v1.0.2` also attaches the zip to a GitHub release.
 
 ## Layouts and tracking modes
 
