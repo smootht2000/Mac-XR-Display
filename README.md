@@ -1,6 +1,6 @@
 # Mac XR Display
 
-A menu-bar app for macOS that turns a pair of XREAL glasses into a head-tracked, multi-monitor
+A menu-bar app for macOS that turns a pair of XREAL Air or Aura glasses into a head-tracked, multi-monitor
 workspace. It adds virtual displays to your Mac, and the glasses show them as screens that hang in
 space around you.
 
@@ -18,7 +18,7 @@ space around you.
 | Item | Needed |
 | --- | --- |
 | Mac | macOS 14 or newer, with Metal graphics |
-| Glasses | XREAL Air, Air 2, Air 2 Pro, Air 2 Ultra or Aura (XREAL One models are not supported). Aura support is new and only checked on one unit: tracking and axes work, panel size and field of view are estimates. |
+| Glasses | XREAL Air, Air 2, Air 2 Pro, Air 2 Ultra or Aura (XREAL One models are not supported). See [XREAL Aura](#xreal-aura) for what is and isn't checked. |
 | Cable | A USB-C cable and port that carry video |
 | Permissions | Screen Recording (required); Accessibility (optional, for window restore and focus) |
 
@@ -45,6 +45,21 @@ space around you.
 GitHub rebuilds this automatically on every push to `main`, so the link may briefly point at the
 previous build while a new one is running. Pushing a version tag such as `v1.0.2` also attaches the
 zip to that version's release.
+
+## XREAL Aura
+
+Aura support is **experimental** and has only been tried on one unit.
+
+- Plug the glasses straight into the Mac with their own USB-C cable; the compute puck isn't needed.
+- Head tracking works at about 1000 Hz. The Aura sends its motion data over a USB network link
+  (TCP port 52998), not HID like the Air, so macOS lists two extra "XREAL AURA" network adapters.
+  Leave them alone.
+- No factory calibration can be read from the Aura, so lens-distortion correction is off and the
+  field of view is an estimate (about 61° wide on the 1920×1080 image, from XREAL's 70° diagonal).
+- Not yet checked on the glasses: whether the screens sit level when you look straight ahead (the
+  sensor read 20-25° off level in one test), and the picture on the Aura's 1920×1200 panel.
+- If the screens look tilted or turn the wrong way, run `scripts/aura-axis-probe.py` while wearing
+  the glasses and include its output in an issue.
 
 ## Layouts and tracking modes
 
@@ -95,6 +110,7 @@ glasses off, unplug them or quit.
 | --- | --- |
 | Glasses show a squashed copy of the Mac screen | The app isn't running; launch it. |
 | Glasses not detected | Use a USB-C port directly on the Mac and the glasses' own cable. |
+| Aura: "couldn't reach the motion stream" | Wait a few seconds after plugging in and let the app retry; if it persists, replug the glasses. |
 | Screens are black | Screen Recording permission is missing, or the app needs a relaunch after granting it. |
 | Screens slowly drift | Press ⌃⌥R and hold your head still for a moment. |
 | Screens lag on fast turns | Adjust prediction in Settings → Tracking. |
@@ -138,8 +154,9 @@ swift run xrcheck live 20                                # live head-tracking st
 
 ## Acknowledgements
 
-The glasses' USB protocol was worked out by the community in
-[nrealAirLinuxDriver](https://gitlab.com/TheJackiMonster/nrealAirLinuxDriver). The private
+The Air's USB protocol was worked out by the community in
+[nrealAirLinuxDriver](https://gitlab.com/TheJackiMonster/nrealAirLinuxDriver). The Aura's motion
+stream was decoded from a live capture for this project; XREAL has not documented it. The private
 `CGVirtualDisplay` declarations follow the approach used by
 [DeskPad](https://github.com/Stengo/DeskPad).
 
