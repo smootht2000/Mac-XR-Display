@@ -33,7 +33,7 @@ enum DisplayConfigurator {
         if let byVendor = online.first(where: { CGDisplayVendorNumber($0) == XRealProtocol.displayVendorNumber }) {
             return byVendor
         }
-        let keywords = ["xreal", "nreal", "air 2", "air2"]
+        let keywords = ["xreal", "nreal", "air 2", "air2", "aura"]
         return online.first { id in
             guard CGDisplayIsBuiltin(id) == 0 else { return false }
             let n = name(of: id).lowercased()

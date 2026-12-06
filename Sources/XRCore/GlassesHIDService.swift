@@ -307,6 +307,11 @@ public final class GlassesHIDService: @unchecked Sendable {
         for d in devices {
             let pid = intProp(d, kIOHIDProductIDKey) ?? -1
             guard let model = XRealProtocol.model(productID: pid) else { continue }
+            guard model.supported else {
+                log("\(model.name) detected, but its head-tracking protocol is not supported yet")
+                setState(.failed("\(model.name) detected, but head tracking for it isn't supported yet. Air, Air 2, Air 2 Pro and Air 2 Ultra are supported."))
+                return
+            }
             guard interfaceNumber(d) == model.imuInterface else { continue }
             let location = intProp(d, kIOHIDLocationIDKey)
             let mcu = devices.first {

@@ -18,7 +18,7 @@ space around you.
 | Item | Needed |
 | --- | --- |
 | Mac | macOS 14 or newer, with Metal graphics |
-| Glasses | XREAL Air, Air 2, Air 2 Pro or Air 2 Ultra (XREAL One models are not supported) |
+| Glasses | XREAL Air, Air 2, Air 2 Pro or Air 2 Ultra (XREAL One models are not supported; XREAL Aura is detected but its head tracking is not supported yet) |
 | Cable | A USB-C cable and port that carry video |
 | Permissions | Screen Recording (required); Accessibility (optional, for window restore and focus) |
 

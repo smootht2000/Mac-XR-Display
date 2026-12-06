@@ -26,6 +26,10 @@ public enum XRealProtocol {
         Model(productID: 0x0428, name: "XREAL Air 2", imuInterface: 3, mcuInterface: 4, supported: true),
         Model(productID: 0x0432, name: "XREAL Air 2 Pro", imuInterface: 3, mcuInterface: 4, supported: true),
         Model(productID: 0x0426, name: "XREAL Air 2 Ultra", imuInterface: 2, mcuInterface: 0, supported: true),
+        // Aura (Android XR, tethered to a compute puck). Seen on macOS as 3318:043a with two HID
+        // interfaces: a 1024-byte report channel (usage page 0x41) and a consumer-control one. Neither
+        // matches the Air's 64-byte 0xAA/0xFD framing, so head tracking is not implemented (-1 = none).
+        Model(productID: 0x043A, name: "XREAL Aura", imuInterface: -1, mcuInterface: -1, supported: false),
     ]
 
     public static func model(productID: Int) -> Model? {
