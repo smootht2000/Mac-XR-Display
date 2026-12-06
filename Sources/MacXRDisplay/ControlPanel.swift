@@ -10,7 +10,23 @@ struct ControlPanel: View {
     var openSettings: () -> Void
     var openSetup: (SetupModel.Step?) -> Void = { _ in }
 
+    /// Tallest the panel may be: the screen's usable height. Taller content scrolls instead of
+    /// running off the top of the screen.
+    private var maxPanelHeight: CGFloat {
+        max(((NSScreen.main ?? NSScreen.screens.first)?.visibleFrame.height ?? 800) - 40, 320)
+    }
+
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView(.vertical, showsIndicators: false) { content }
+        }
+        .frame(width: 380)
+        .frame(maxHeight: maxPanelHeight)
+        .tint(Brand.accent)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             PanelHeader(app: app, live: app.live)
             if let problem { problemBanner(problem) }
@@ -56,7 +72,6 @@ struct ControlPanel: View {
         }
         .padding(14)
         .frame(width: 380)
-        .tint(Brand.accent)
     }
 
     private var footer: some View {
