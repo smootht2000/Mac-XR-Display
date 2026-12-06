@@ -219,6 +219,9 @@ public final class GlassesHIDService: @unchecked Sendable {
     // HID-thread-only state
     private var imu: IOHIDDevice?
     private var mcu: IOHIDDevice?
+    /// Aura only: the motion stream (TCP over the glasses' USB network link) in place of the HID IMU.
+    private var networkIMU: AuraIMUStream?
+    private var isConnected: Bool { imu != nil || networkIMU != nil }
     private var model: XRealProtocol.Model?
     private var serial = ""
     private var imuReportSize = 64
@@ -302,11 +305,16 @@ public final class GlassesHIDService: @unchecked Sendable {
     }
 
     private func scanExistingDevices() {
-        guard imu == nil, !handshaking, let manager else { return }
+        guard !isConnected, !handshaking, let manager else { return }
         let devices = (IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>) ?? []
         for d in devices {
             let pid = intProp(d, kIOHIDProductIDKey) ?? -1
             guard let model = XRealProtocol.model(productID: pid) else { continue }
+            if model.imuPort != nil {
+                guard interfaceNumber(d) == model.mcuInterface else { continue }
+                connectNetwork(mcu: d, model: model)
+                return
+            }
             guard interfaceNumber(d) == model.imuInterface else { continue }
             let location = intProp(d, kIOHIDLocationIDKey)
             let mcu = devices.first {
@@ -318,7 +326,7 @@ public final class GlassesHIDService: @unchecked Sendable {
         if !devices.isEmpty {
             let pids = Set(devices.compactMap { intProp($0, kIOHIDProductIDKey) }).map { String(format: "0x%04x", $0) }
             log("XREAL device(s) present but not a supported Air model: \(pids)")
-            setState(.failed("Unsupported XREAL model (\(pids.joined(separator: ", "))). Air, Air 2, Air 2 Pro and Air 2 Ultra are supported."))
+            setState(.failed("Unsupported XREAL model (\(pids.joined(separator: ", "))). Air, Air 2, Air 2 Pro, Air 2 Ultra and Aura are supported."))
         }
     }
 
@@ -348,24 +356,7 @@ public final class GlassesHIDService: @unchecked Sendable {
         }, ctx)
         IOHIDDeviceScheduleWithRunLoop(dev, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
 
-        var firmware = ""
-        if let mcuDev, IOHIDDeviceOpen(mcuDev, IOOptionBits(kIOHIDOptionsTypeNone)) == kIOReturnSuccess {
-            mcu = mcuDev
-            mcuReportSize = max(64, intProp(mcuDev, kIOHIDMaxOutputReportSizeKey) ?? 64)
-            let mIn = max(64, intProp(mcuDev, kIOHIDMaxInputReportSizeKey) ?? 64)
-            mcuBuffer.deallocate(); mcuBuffer = .allocate(capacity: mIn)
-            IOHIDDeviceRegisterInputReportCallback(mcuDev, mcuBuffer, mIn, { ctx, result, _, _, _, report, length in
-                guard let ctx, result == kIOReturnSuccess else { return }
-                Unmanaged<GlassesHIDService>.fromOpaque(ctx).takeUnretainedValue()
-                    .handleMCUReport(Array(UnsafeBufferPointer(start: report, count: length)))
-            }, ctx)
-            IOHIDDeviceScheduleWithRunLoop(mcuDev, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
-            if let reply = mcuRequest(.readMCUFirmware) { firmware = reply.text }
-            if let mode = mcuRequest(.readDisplayMode)?.payload.first {
-                displayModeLock.withLock { $0 = mode }
-                log(String(format: "Glasses display mode 0x%02x", mode))
-            }
-        }
+        let firmware = mcuDev.map { openMCU($0) } ?? ""
 
         // Pause the stream while we talk to the IMU interface.
         _ = imuRequest(.startIMUStream, data: [0], timeout: 0.5)
@@ -398,6 +389,66 @@ public final class GlassesHIDService: @unchecked Sendable {
         setState(.tracking(model.name))
     }
 
+    /// Opens the control (MCU) interface, hooks its replies, and reads firmware and display mode.
+    /// Returns the firmware string ("" if the interface couldn't be opened).
+    private func openMCU(_ mcuDev: IOHIDDevice) -> String {
+        guard IOHIDDeviceOpen(mcuDev, IOOptionBits(kIOHIDOptionsTypeNone)) == kIOReturnSuccess else { return "" }
+        mcu = mcuDev
+        mcuReportSize = max(64, intProp(mcuDev, kIOHIDMaxOutputReportSizeKey) ?? 64)
+        let mIn = max(64, intProp(mcuDev, kIOHIDMaxInputReportSizeKey) ?? 64)
+        mcuBuffer.deallocate(); mcuBuffer = .allocate(capacity: mIn)
+        let ctx = Unmanaged.passUnretained(self).toOpaque()
+        IOHIDDeviceRegisterInputReportCallback(mcuDev, mcuBuffer, mIn, { ctx, result, _, _, _, report, length in
+            guard let ctx, result == kIOReturnSuccess else { return }
+            Unmanaged<GlassesHIDService>.fromOpaque(ctx).takeUnretainedValue()
+                .handleMCUReport(Array(UnsafeBufferPointer(start: report, count: length)))
+        }, ctx)
+        IOHIDDeviceScheduleWithRunLoop(mcuDev, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
+        var firmware = ""
+        if let reply = mcuRequest(.readMCUFirmware) { firmware = reply.text }
+        if let mode = mcuRequest(.readDisplayMode)?.payload.first {
+            displayModeLock.withLock { $0 = mode }
+            log(String(format: "Glasses display mode 0x%02x", mode))
+        }
+        return firmware
+    }
+
+    /// Aura: control channel over HID, motion data over the USB network link.
+    private func connectNetwork(mcu mcuDev: IOHIDDevice, model: XRealProtocol.Model) {
+        guard let port = model.imuPort, let rl = runLoop else { return }
+        handshaking = true
+        defer { handshaking = false }
+        setState(.connecting(model.name))
+        self.model = model
+        let firmware = openMCU(mcuDev)
+        if let id = mcuRequest(.readGlassesID)?.text, !id.isEmpty { serial = id } else { serial = "unknown" }
+        log("Found \(model.name) serial \(serial) firmware \(firmware)")
+
+        cal = .aura
+        calLock.withLock { $0 = cal }
+        log(String(format: "Calibration: defaults for the Aura, fov %.1f°×%.1f°", cal.fovDegrees.x, cal.fovDegrees.y))
+        filter.reset(); headPredictor.reset()
+        if let b = biasStore?.loadBias(serial: serial) { filter.seedBias(b) }
+        lastDeviceTimestamp = 0; clockOffset = nil
+        streaming = false
+        restartAttempts = 0
+
+        let stream = AuraIMUStream(port: port, onSample: { [weak self] in self?.ingest($0) }, onClosed: { [weak self] in
+            self?.log("Aura motion stream closed")
+        })
+        guard stream.start(on: rl) else {
+            log("Couldn't reach the Aura's motion stream on port \(port); the USB network link may still be coming up")
+            teardownDevice(reason: "Couldn't reach the Aura's motion stream. Replug the glasses; if it persists, check System Settings → Network for the XREAL AURA adapters.")
+            return
+        }
+        networkIMU = stream
+        lastSampleHostTime = ProcessInfo.processInfo.systemUptime
+        let info = DeviceInfo(model: model.name, serial: serial, firmware: firmware, calibration: cal.summary,
+                              displayMode: displayMode)
+        DispatchQueue.main.async { [onDeviceInfo] in onDeviceInfo?(info) }
+        setState(.tracking(model.name))
+    }
+
     private func teardownDevice(reason: String?) {
         if let imu {
             IOHIDDeviceRegisterInputReportCallback(imu, imuBuffer, 64, nil, nil)
@@ -409,7 +460,8 @@ public final class GlassesHIDService: @unchecked Sendable {
             IOHIDDeviceUnscheduleFromRunLoop(mcu, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
             IOHIDDeviceClose(mcu, IOOptionBits(kIOHIDOptionsTypeNone))
         }
-        let hadDevice = imu != nil
+        let hadDevice = isConnected
+        networkIMU?.stop(); networkIMU = nil
         imu = nil; mcu = nil; model = nil; streaming = false
         poseLock.withLock { $0 = nil }
         rateLock.withLock { $0 = 0 }
@@ -554,7 +606,7 @@ public final class GlassesHIDService: @unchecked Sendable {
     private func watchdog() {
         guard !handshaking else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        if imu == nil {
+        if !isConnected {
             // Nothing open (never found, or open failed): rescan every few seconds.
             if now - lastRescan > 3 { lastRescan = now; scanExistingDevices() }
             return
@@ -572,6 +624,8 @@ public final class GlassesHIDService: @unchecked Sendable {
             if let imu {
                 IOHIDDeviceSetReport(imu, kIOHIDReportTypeOutput, 0,
                                      XRealProtocol.imuCommand(.startIMUStream, data: [1], reportSize: imuReportSize), imuReportSize)
+            } else if let stream = networkIMU, let rl = runLoop {
+                if !stream.start(on: rl) { log("Aura motion stream did not reconnect") }
             }
             if case .tracking(let n) = state { setState(.connecting(n)) }
         } else if streaming {

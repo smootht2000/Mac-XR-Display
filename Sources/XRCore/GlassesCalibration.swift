@@ -72,6 +72,14 @@ public struct GlassesCalibration: Sendable {
 
     public init() {}
 
+    /// Stand-in for the Aura, which has no factory calibration blob we can read: ~70° diagonal over
+    /// the 1920×1080 image the app renders (an estimate from XREAL's published spec, not measured).
+    public static var aura: GlassesCalibration {
+        var c = GlassesCalibration()
+        c.focalX = 1617; c.focalY = 1617
+        return c
+    }
+
     /// A corrupted download (flaky cable, truncated blob) must never produce a picture or tracking
     /// that is wildly off: every value outside what real hardware can have falls back to the default.
     mutating func sanitize() {

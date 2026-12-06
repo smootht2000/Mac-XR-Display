@@ -18,7 +18,7 @@ space around you.
 | Item | Needed |
 | --- | --- |
 | Mac | macOS 14 or newer, with Metal graphics |
-| Glasses | XREAL Air, Air 2, Air 2 Pro or Air 2 Ultra (XREAL One models are not supported) |
+| Glasses | XREAL Air, Air 2, Air 2 Pro, Air 2 Ultra or Aura (XREAL One models are not supported). Aura support is new and only checked on one unit: tracking and axes work, panel size and field of view are estimates. |
 | Cable | A USB-C cable and port that carry video |
 | Permissions | Screen Recording (required); Accessibility (optional, for window restore and focus) |
 
@@ -106,7 +106,7 @@ Logs are in `~/Library/Logs/MacXRDisplay.log` and `~/Library/Logs/MacXRDisplay/`
 
 | Area | Location |
 | --- | --- |
-| Glasses USB protocol and sensor stream | `Sources/XRCore/` (`XRealProtocol`, `GlassesHIDService`) |
+| Glasses USB protocol and sensor stream | `Sources/XRCore/` (`XRealProtocol`, `GlassesHIDService`; the Aura's network IMU stream is `AuraIMUStream`) |
 | Orientation filtering and bias learning | `Sources/XRCore/OrientationFilter.swift` |
 | Layout geometry and projection | `Sources/XRCore/SpatialMath.swift`, `Arrangement.swift` |
 | Virtual displays and the helper that owns them | `Sources/MacXRDisplay/VirtualDisplays.swift`, `DisplayHost.swift` |
@@ -123,6 +123,9 @@ Requires the Xcode command line tools.
 ./scripts/make-signing-cert.sh        # once: a stable local signing identity
 ./scripts/build-app.sh --install      # builds and copies to /Applications
 ```
+
+Aura: its motion data is a TCP stream (port 52998) on the glasses' USB network link, not HID.
+`scripts/aura-axis-probe.py` re-derives the sensor axes if a firmware ever changes them.
 
 Development helpers:
 

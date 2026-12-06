@@ -1,4 +1,5 @@
 import Foundation
+import simd
 import zlib
 
 /// XREAL Air-family USB HID protocol.
@@ -19,6 +20,9 @@ public enum XRealProtocol {
         public let imuInterface: Int
         public let mcuInterface: Int
         public let supported: Bool
+        /// Set when the motion data is not on a HID interface but streamed over the glasses' USB
+        /// network link (XREAL Aura): the TCP port to connect to. `imuInterface` is then unused.
+        public var imuPort: UInt16? = nil
     }
 
     public static let models: [Model] = [
@@ -26,6 +30,9 @@ public enum XRealProtocol {
         Model(productID: 0x0428, name: "XREAL Air 2", imuInterface: 3, mcuInterface: 4, supported: true),
         Model(productID: 0x0432, name: "XREAL Air 2 Pro", imuInterface: 3, mcuInterface: 4, supported: true),
         Model(productID: 0x0426, name: "XREAL Air 2 Ultra", imuInterface: 2, mcuInterface: 0, supported: true),
+        // Aura: the control channel is the vendor HID interface 0 (same 0xFD protocol, 1024-byte
+        // reports); the 1 kHz IMU stream is a TCP service on the USB network link, see AuraIMUStream.
+        Model(productID: 0x043A, name: "XREAL Aura", imuInterface: -1, mcuInterface: 0, supported: true, imuPort: 52998),
     ]
 
     public static func model(productID: Int) -> Model? {
@@ -131,6 +138,35 @@ public enum XRealProtocol {
         // ICM-42688-P: 25 °C offset, 132.48 LSB/°C
         let temp = Float(i16(p, 2)) / 132.48 + 25
         return RawIMUSample(timestampNs: ts, gyro: gyro, accel: accel, temperatureC: temp)
+    }
+
+    // MARK: Aura IMU stream
+
+    /// The Aura's IMU packets: 134 bytes, little endian. Observed layout (not documented by XREAL):
+    /// u16 magic 0x3628 | .. | u64 device time ns at 14 | u32 counter at 22 | six f32 at 34:
+    /// gyro xyz (rad/s), accel xyz (m/s²) | f32 temperature °C at 70 (the Aura's 1 kHz rate and the
+    /// ~9.7 m/s² still magnitude are what identify the units).
+    public static let auraPacketSize = 134
+    public static let auraMagic: UInt16 = 0x3628
+
+    /// Parses one Aura packet into the Air's raw sensor convention, so the rest of the pipeline
+    /// (axis mapping, filter, prediction) is shared. The Aura's axes are already x right, y up,
+    /// z backward (verified by turning and nodding); the Air's raw axes are head = (-x, z, y), so
+    /// air = (-x, z, y). The Air reports gyro in °/s and accel in g.
+    public static func parseAuraSample(_ p: UnsafeBufferPointer<UInt8>) -> RawIMUSample? {
+        guard p.count >= auraPacketSize, UInt16(p[0]) | UInt16(p[1]) << 8 == auraMagic else { return nil }
+        var ts: UInt64 = 0
+        for k in 0..<8 { ts |= UInt64(p[14 + k]) << (8 * k) }
+        func f(_ o: Int) -> Float {
+            Float(bitPattern: UInt32(p[o]) | UInt32(p[o + 1]) << 8 | UInt32(p[o + 2]) << 16 | UInt32(p[o + 3]) << 24)
+        }
+        let g = SIMD3<Float>(f(34), f(38), f(42)) * (180 / .pi)
+        let a = SIMD3<Float>(f(46), f(50), f(54)) / 9.80665
+        guard g.x.isFinite, g.y.isFinite, g.z.isFinite, a.x.isFinite, a.y.isFinite, a.z.isFinite,
+              simd_length(g) < 4000, simd_length(a) < 20 else { return nil }
+        let t = f(70)
+        return RawIMUSample(timestampNs: ts, gyro: SIMD3(-g.x, g.z, g.y), accel: SIMD3(-a.x, a.z, a.y),
+                            temperatureC: t.isFinite ? t : 0)
     }
 
     // MARK: helpers
