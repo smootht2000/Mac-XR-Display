@@ -33,17 +33,18 @@ space around you.
 
 ## Download
 
-GitHub builds the app automatically on every push to `main`.
+**[Download the latest build](https://github.com/smootht2000/Mac-XR-Display/releases/download/latest/MacXRDisplay-macOS.zip)**
+(always the newest build of `main`; the release page is [here](https://github.com/smootht2000/Mac-XR-Display/releases/tag/latest)).
 
-1. Open the repository's **Actions** tab and click the latest green **Build macOS app** run.
-2. Under **Artifacts**, download **MacXRDisplay-macOS** and unzip it.
-3. Move `MacXRDisplay.app` to Applications.
-4. The build is unsigned. On first launch use **System Settings → Privacy & Security → Open Anyway**,
+1. Unzip the download and move `MacXRDisplay.app` to Applications.
+2. The build is unsigned. On first launch use **System Settings → Privacy & Security → Open Anyway**,
    or run `xattr -dr com.apple.quarantine /Applications/MacXRDisplay.app`.
-5. Allow **Screen Recording** when asked. Because each build is signed ad hoc, macOS asks again
+3. Allow **Screen Recording** when asked. Because each build is signed ad hoc, macOS asks again
    after you install a newer build.
 
-Pushing a version tag such as `v1.0.2` also attaches the zip to a GitHub release.
+GitHub rebuilds this automatically on every push to `main`, so the link may briefly point at the
+previous build while a new one is running. Pushing a version tag such as `v1.0.2` also attaches the
+zip to that version's release.
 
 ## Layouts and tracking modes
 
