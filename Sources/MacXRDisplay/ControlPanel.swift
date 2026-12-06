@@ -31,6 +31,11 @@ struct ControlPanel: View {
                     .disabled(settings.screenCount < 2)
                 }
                 .font(.callout)
+                Toggle(isOn: $settings.blankMacScreen) {
+                    Label("Black out the Mac screen", systemImage: "eye.slash")
+                }
+                .toggleStyle(.switch).controlSize(.small).font(.callout)
+                .help("Cover your Mac's own display with black while the glasses are in use (⌃⌥P)")
             }
             Card(padding: 12) {
                 ValueSlider(symbol: "arrow.up.left.and.arrow.down.right", title: "Size", value: $settings.screenWidthDegrees,
