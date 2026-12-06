@@ -47,7 +47,7 @@ Single, Dual, Triple, Wide, Quad and Six.
 
 | Keys | Action |
 | --- | --- |
-| ⌃⌥X | Open the control panel |
+| ⌃⌥X | Open the control panel as a draggable floating window |
 | ⌃⌥R | Recenter |
 | ⌃⌥← / ⌃⌥→ | Previous / next screen |
 | ⌃⌥F | Cycle tracking mode |

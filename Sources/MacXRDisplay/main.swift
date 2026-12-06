@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             UserDefaults.standard.set(self.setupModel.step.rawValue, forKey: "resumeSetupStep")
         }
 
-        app.onShowControlPanel = { [weak self] in self?.showControlPanel() }
+        app.onShowControlPanel = { [weak self] in self?.showControlPanel(forceWindow: true) }   // ⌃⌥X: a draggable floating panel
         app.start()
         buildMainMenu()
         applyDockPolicy()
