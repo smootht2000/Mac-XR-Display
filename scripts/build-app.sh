@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APP=build/MacXRDisplay.app
-VERSION=1.0.0
+VERSION=1.0.1
 
 swift build -c release --product MacXRDisplay
 BIN=$(swift build -c release --product MacXRDisplay --show-bin-path)/MacXRDisplay
