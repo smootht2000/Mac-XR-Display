@@ -9,6 +9,7 @@ space around you.
 - Up to several virtual monitors, arranged in a row, a grid or one ultra-wide curved panel.
 - Screens that stay fixed in the room as you turn your head, with several follow behaviours.
 - Your cursor and keyboard focus can follow wherever you look.
+- Aura only, experimental: move the cursor and click with your hand through the glasses' camera ([Hand control](#hand-control-aura-experimental)).
 - Optional privacy mode that blacks out the Mac's own screen while the glasses are on.
 - Windows are remembered per screen and restored after unplugging, sleep or a restart.
 - Text-oriented rendering: lens-distortion correction, subpixel filtering and sharpening.
@@ -20,7 +21,7 @@ space around you.
 | Mac | macOS 14 or newer, with Metal graphics |
 | Glasses | XREAL Air, Air 2, Air 2 Pro, Air 2 Ultra or Aura (XREAL One models are not supported). See [XREAL Aura](#xreal-aura) for what is and isn't checked. |
 | Cable | A USB-C cable and port that carry video |
-| Permissions | Screen Recording (required); Accessibility (optional, for window restore and focus) |
+| Permissions | Screen Recording (required); Accessibility (optional, for window restore and focus; required for hand control); Camera (only for hand control) |
 
 ## Getting started
 
@@ -124,6 +125,9 @@ glasses off, unplug them or quit.
 | Glasses show a squashed copy of the Mac screen | The app isn't running; launch it. |
 | Glasses not detected | Use a USB-C port directly on the Mac and the glasses' own cable. |
 | Aura: "couldn't reach the motion stream" | Wait a few seconds after plugging in and let the app retry; if it persists, replug the glasses. |
+| Aura: screens tilted | Set `XR_AURA_MOUNT_PITCH` (degrees, try `-14.5`) until the factory calibration is read; the log says whether it was ("Aura factory calibration …"). |
+| Aura: head tracking drifts | The log should say "Spatial Anchor is off". If it says it is still on, or the control channel couldn't be reached, replug the glasses. |
+| Hand control: "no XREAL camera found" | The log lists the cameras macOS sees. Aura firmware 16.1.04 and newer turn the camera off for hosts; check Camera permission too. |
 | Screens are black | Screen Recording permission is missing, or the app needs a relaunch after granting it. |
 | Screens slowly drift | Press ⌃⌥R and hold your head still for a moment. |
 | Screens lag on fast turns | Adjust prediction in Settings → Tracking. |
@@ -135,7 +139,8 @@ Logs are in `~/Library/Logs/MacXRDisplay.log` and `~/Library/Logs/MacXRDisplay/`
 
 | Area | Location |
 | --- | --- |
-| Glasses USB protocol and sensor stream | `Sources/XRCore/` (`XRealProtocol`, `GlassesHIDService`; the Aura's network IMU stream is `AuraIMUStream`) |
+| Glasses USB protocol and sensor stream | `Sources/XRCore/` (`XRealProtocol`, `GlassesHIDService`; the Aura's network IMU stream is `AuraIMUStream`, its control channel and factory calibration are `AuraControl`) |
+| Hand control | `Sources/MacXRDisplay/HandTracker.swift` |
 | Orientation filtering and bias learning | `Sources/XRCore/OrientationFilter.swift` |
 | Layout geometry and projection | `Sources/XRCore/SpatialMath.swift`, `Arrangement.swift` |
 | Virtual displays and the helper that owns them | `Sources/MacXRDisplay/VirtualDisplays.swift`, `DisplayHost.swift` |
@@ -153,7 +158,7 @@ Requires the Xcode command line tools.
 ./scripts/build-app.sh --install      # builds and copies to /Applications
 ```
 
-Aura: its motion data is a TCP stream (port 52998) on the glasses' USB network link, not HID.
+Aura: its motion data is a TCP stream (port 52998) and its control channel is port 52999, both on the glasses' USB network link, not HID.
 `scripts/aura-axis-probe.py` re-derives the sensor axes if a firmware ever changes them.
 
 Development helpers:
@@ -169,7 +174,7 @@ swift run xrcheck live 20                                # live head-tracking st
 
 The Air's USB protocol was worked out by the community in
 [nrealAirLinuxDriver](https://gitlab.com/TheJackiMonster/nrealAirLinuxDriver). The Aura's motion
-stream was decoded from a live capture for this project; XREAL has not documented it. The private
+stream was decoded from a live capture for this project; XREAL has not documented it. The Aura's control channel (Spatial Anchor, factory calibration) and its mount and optics figures follow the work of the [pocket-xr](https://github.com/pocket-xr/pocket-xr) project. The private
 `CGVirtualDisplay` declarations follow the approach used by
 [DeskPad](https://github.com/Stengo/DeskPad).
 
