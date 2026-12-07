@@ -55,9 +55,9 @@ Aura support is **experimental** and has only been tried on one unit.
   (TCP port 52998), not HID like the Air, so macOS lists two extra "XREAL AURA" network adapters.
   Leave them alone.
 - No factory calibration can be read from the Aura, so lens-distortion correction is off and the
-  field of view is an estimate (about 61° wide on the 1920×1080 image, from XREAL's 70° diagonal).
+  field of view is an estimate (about 54.5° wide on the 1920×1080 image, taken from the glasses' own 1:1 screen size as logged by pocket-xr).
 - Not yet checked on the glasses: whether the screens sit level when you look straight ahead (the
-  sensor read 20-25° off level in one test), and the picture on the Aura's 1920×1200 panel.
+  sensor read 20-25° off level in one test; a 14.5° mount pitch taken from pocket-xr is now applied, tune it with `XR_AURA_MOUNT_PITCH`, and flip its sign if the tilt gets worse), and the picture on the Aura's 1920×1200 panel.
 - If the screens look tilted or turn the wrong way, run `scripts/aura-axis-probe.py` while wearing
   the glasses and include its output in an issue.
 

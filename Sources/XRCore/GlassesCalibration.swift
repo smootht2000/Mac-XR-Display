@@ -72,11 +72,12 @@ public struct GlassesCalibration: Sendable {
 
     public init() {}
 
-    /// Stand-in for the Aura, which has no factory calibration blob we can read: ~70° diagonal over
-    /// the 1920×1080 image the app renders (an estimate from XREAL's published spec, not measured).
+    /// Stand-in for the Aura, which has no factory calibration blob we can read over HID. Scale from
+    /// pocket-xr's reading of the glasses' own log: a 1:1 screen is 4.122 m wide at 4 m for 1920 px, so
+    /// f = 1920 × 4 / 4.122 ≈ 1863 px (≈54.5° wide), not the ~61° estimated from the 70° diagonal.
     public static var aura: GlassesCalibration {
         var c = GlassesCalibration()
-        c.focalX = 1617; c.focalY = 1617
+        c.focalX = 1863; c.focalY = 1863
         return c
     }
 
