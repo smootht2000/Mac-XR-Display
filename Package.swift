@@ -33,6 +33,8 @@ let package = Package(
                 .linkedFramework("CoreVideo"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("ServiceManagement"),
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("Vision"),
             ]
         ),
         // Self-checks for XRCore (XCTest isn't available with Command Line Tools only).

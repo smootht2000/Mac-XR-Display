@@ -29,6 +29,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSCameraUsageDescription</key><string>Mac XR Display uses the glasses' camera to track your hand, only while hand tracking is on.</string>
   <key>NSScreenCaptureUsageDescription</key><string>Mac XR Display shows your virtual screens inside your XREAL glasses.</string>
 </dict>
 </plist>

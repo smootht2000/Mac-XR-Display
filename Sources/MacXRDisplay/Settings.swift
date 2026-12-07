@@ -183,6 +183,8 @@ final class Settings: ObservableObject {
     // Tracking
     @Published var trackingMode: TrackingMode { didSet { d.set(trackingMode.rawValue, forKey: "trackingMode") } }
     @Published var cursorFollowsGaze: Bool { didSet { d.set(cursorFollowsGaze, forKey: "cursorFollowsGaze") } }
+    /// Hand pointer and pinch-click through the glasses' camera (XREAL Aura).
+    @Published var handTracking: Bool { didSet { d.set(handTracking, forKey: "handTracking") } }
     /// When the cursor jumps to the screen you look at, focus the window you last used there.
     @Published var keyboardFollowsGaze: Bool { didSet { d.set(keyboardFollowsGaze, forKey: "keyboardFollowsGaze") } }
     /// Put windows back on their glasses screens after restarts, unplugging, sleep.
@@ -263,7 +265,7 @@ final class Settings: ObservableObject {
             "screenCount": 3, "rows": 1, "resolution": ResolutionPreset.default.id, "hiDPI": true,
             "refreshRate": 120, "glassesIsMain": false,
             "screenWidthDegrees": 33.0, "gapDegrees": 1.5, "curve": 0.55, "tiltDegrees": 0.0,
-            "trackingMode": TrackingMode.smart.rawValue, "cursorFollowsGaze": true, "keyboardFollowsGaze": true, "windowMemory": true,
+            "trackingMode": TrackingMode.smart.rawValue, "cursorFollowsGaze": true, "handTracking": false, "keyboardFollowsGaze": true, "windowMemory": true,
             "predictionMs": 14.0, "neckModel": true, "scanOut": 1, "stabilityDegrees": 0.0, "followLag": 0.3, "flickSensitivity": 0.5, "smartFlick": false, "rollDegrees": 0.0, "screenDistance": 1.5,
             "sharpen": 0.35, "subpixel": 2, "subpixelStrength": 1.0, "warmth": 0.0, "focusDim": 0.25, "brightness": 1.0, "highlightCursorScreen": true, "cornerRadius": 0.018, "renderScale": 2.0, "lensCorrection": true,
             "autoExtendDisplay": true, "hotkeysEnabled": true, "showHUD": true, "mirrorWhenQuitting": true, "blankMacScreen": false, "glassesOffMoveDelay": 10.0, "diagnosticLog": false, "showInDock": true,
@@ -286,6 +288,7 @@ final class Settings: ObservableObject {
         tiltDegrees = Self.number(d, "tiltDegrees", -30, 30)
         trackingMode = TrackingMode(rawValue: d.string(forKey: "trackingMode") ?? "") ?? .smart
         cursorFollowsGaze = d.bool(forKey: "cursorFollowsGaze")
+        handTracking = d.bool(forKey: "handTracking")
         keyboardFollowsGaze = d.bool(forKey: "keyboardFollowsGaze")
         windowMemory = d.bool(forKey: "windowMemory")
         predictionMs = Self.number(d, "predictionMs", 0, 40)

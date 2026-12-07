@@ -65,6 +65,15 @@ Aura support is **experimental** and has only been tried on one unit.
 - If the screens look tilted or turn the wrong way, run `scripts/aura-axis-probe.py` while wearing
   the glasses and include its output in an issue.
 
+## Hand control (Aura, experimental)
+
+Turn on **Your hand drives the Mac** in Settings. The app opens the glasses' camera (only that one, never the
+Mac's own) and uses macOS's hand-pose detection: move your hand to move the cursor like a trackpad in the air,
+pinch thumb and index finger to click, pinch and move to drag. It needs Camera and Accessibility permission, and
+Aura firmware 16.1.03 or older (newer firmware turns the camera off for hosts). It has not been tried on
+hardware: the log lists the cameras it sees if it can't find the glasses', and prints the camera frame rate
+and how often a hand was seen every 10 seconds.
+
 ## Layouts and tracking modes
 
 Pick a preset from the control panel, or set the screen count and rows yourself:

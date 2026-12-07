@@ -86,6 +86,7 @@ final class AppController: ObservableObject {
     private var directRender = true
     private var renderer: Renderer?
     private let cursor = CursorController()
+    private let handTracker = HandTracker()
     private let privacy = PrivacyBlackout()
 
     /// Black cover on the Mac's own screen(s) while the glasses are showing the workspace.
@@ -185,6 +186,7 @@ final class AppController: ObservableObject {
         if renderer == nil { Log.error("Metal unavailable; cannot render") }
 
         cursor.gazeFollowEnabled = settings.cursorFollowsGaze
+        handTracker.setEnabled(settings.handTracking)
         hotkeys.handler = { [weak self] in self?.handleHotkey($0) }
         if settings.hotkeysEnabled { hotkeys.register() }
         TypingLatency.start()
@@ -930,6 +932,7 @@ final class AppController: ObservableObject {
         pushConfig()   // every change reaches the render thread
 
         cursor.gazeFollowEnabled = settings.cursorFollowsGaze
+        handTracker.setEnabled(settings.handTracking)
         if settings.hotkeysEnabled != lastHotkeys {
             lastHotkeys = settings.hotkeysEnabled
             settings.hotkeysEnabled ? hotkeys.register() : hotkeys.unregister()

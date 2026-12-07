@@ -224,6 +224,11 @@ struct SettingsView: View {
                 Toggle("Typing goes to the window you last used on that screen", isOn: $settings.keyboardFollowsGaze)
                     .disabled(!settings.cursorFollowsGaze)
             }
+            Section("Your hand drives the Mac") {
+                Toggle("Control the cursor with your hand through the glasses' camera (XREAL Aura)", isOn: $settings.handTracking)
+                Text("Move your hand to move the cursor; pinch thumb and index finger to click, pinch and move to drag. Needs Camera and Accessibility permission. Only the glasses' camera is used.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Straighten") {
                 ValueSlider(symbol: "level", title: "Rotation", value: $settings.rollDegrees, range: -15...15, step: 0.5) {
                     $0 == 0 ? "Level" : String(format: "%+.1f°", $0)
