@@ -12,6 +12,8 @@ final class AuraIMUStream {
     private let port: UInt16
     private let onSample: (XRealProtocol.RawIMUSample) -> Void
     private let onClosed: () -> Void
+    /// Mount and gyro correction applied to every sample; replaced when the factory calibration arrives.
+    var correction = AuraCorrection.fallback(pitchDeg: AuraCorrection.defaultPitchDeg)
     private var cfSocket: CFSocket?
     private var source: CFRunLoopSource?
     private var pending = [UInt8]()
@@ -49,7 +51,7 @@ final class AuraIMUStream {
         source = nil; cfSocket = nil
     }
 
-    private static func openConnection(host: String, port: UInt16) -> Int32? {
+    static func openConnection(host: String, port: UInt16) -> Int32? {
         let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
         _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
@@ -90,7 +92,7 @@ final class AuraIMUStream {
         pending.withUnsafeBufferPointer { buf in
             while buf.count - offset >= size {
                 let packet = UnsafeBufferPointer(rebasing: buf[offset..<(offset + size)])
-                if let s = XRealProtocol.parseAuraSample(packet) {
+                if let s = XRealProtocol.parseAuraSample(packet, correction: correction) {
                     offset += size
                     onSample(s)
                 } else {

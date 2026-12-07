@@ -149,33 +149,21 @@ public enum XRealProtocol {
     public static let auraPacketSize = 134
     public static let auraMagic: UInt16 = 0x3628
 
-    /// How far the Aura's IMU is pitched against its display, degrees: the IMU's "up" while the display
-    /// is level has a +z (backward) component of tan(pitch). pocket-xr measured 14.5 / 14.5 / 14.3 by
-    /// hand-levelling, +10.65 on another unit, and +8.0 from the glasses' own calibration; none of these
-    /// is verified here (sign included). Without it the screens sit tilted by this much on level ground.
-    /// Override with the XR_AURA_MOUNT_PITCH environment variable (degrees) to tune.
-    public static var auraMountPitchDeg: Float = {
-        if let v = ProcessInfo.processInfo.environment["XR_AURA_MOUNT_PITCH"], let f = Float(v), f.isFinite, abs(f) <= 50 { return f }
-        return 14.5
-    }()
 
     /// Parses one Aura packet into the Air's raw sensor convention, so the rest of the pipeline
     /// (axis mapping, filter, prediction) is shared. The Aura's axes are already x right, y up,
     /// z backward (verified by turning and nodding); the Air's raw axes are head = (-x, z, y), so
     /// air = (-x, z, y). The Air reports gyro in °/s and accel in g.
-    public static func parseAuraSample(_ p: UnsafeBufferPointer<UInt8>) -> RawIMUSample? {
+    public static func parseAuraSample(_ p: UnsafeBufferPointer<UInt8>, correction: AuraCorrection = .fallback(pitchDeg: AuraCorrection.defaultPitchDeg)) -> RawIMUSample? {
         guard p.count >= auraPacketSize, UInt16(p[0]) | UInt16(p[1]) << 8 == auraMagic else { return nil }
         var ts: UInt64 = 0
         for k in 0..<8 { ts |= UInt64(p[14 + k]) << (8 * k) }
         func f(_ o: Int) -> Float {
             Float(bitPattern: UInt32(p[o]) | UInt32(p[o + 1]) << 8 | UInt32(p[o + 2]) << 16 | UInt32(p[o + 3]) << 24)
         }
-        let r = auraMountPitchDeg * .pi / 180
-        let (c, sn) = (cos(r), sin(r))
-        /// IMU frame -> display frame: undo the IMU's pitch about x so a level display reads level.
-        func level(_ v: SIMD3<Float>) -> SIMD3<Float> { SIMD3(v.x, v.y * c + v.z * sn, -v.y * sn + v.z * c) }
-        let g = level(SIMD3<Float>(f(34), f(38), f(42))) * (180 / .pi)
-        let a = level(SIMD3<Float>(f(46), f(50), f(54))) / 9.80665
+        // Gyro: factory scale in the IMU's frame, then IMU frame -> display frame (undoes the mount tilt).
+        let g = correction.level(correction.gyroMatrix * SIMD3<Float>(f(34), f(38), f(42))) * (180 / .pi)
+        let a = correction.level(SIMD3<Float>(f(46), f(50), f(54))) / 9.80665
         guard g.x.isFinite, g.y.isFinite, g.z.isFinite, a.x.isFinite, a.y.isFinite, a.z.isFinite,
               simd_length(g) < 4000, simd_length(a) < 20 else { return nil }
         let t = f(70)

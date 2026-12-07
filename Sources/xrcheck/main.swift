@@ -801,6 +801,7 @@ if args.count > 1, args[1] == "live" {
     live(seconds: Double(args.count > 2 ? args[2] : "20") ?? 20)
 } else {
     unitChecks()
+    auraControlChecks()
     robustnessChecks(calibrationJSON: args.count > 1 ? FileManager.default.contents(atPath: args[1]) : nil)
     arrangementChecks()
     shaderChecks()

@@ -54,10 +54,14 @@ Aura support is **experimental** and has only been tried on one unit.
 - Head tracking works at about 1000 Hz. The Aura sends its motion data over a USB network link
   (TCP port 52998), not HID like the Air, so macOS lists two extra "XREAL AURA" network adapters.
   Leave them alone.
-- No factory calibration can be read from the Aura, so lens-distortion correction is off and the
-  field of view is an estimate (about 54.5° wide on the 1920×1080 image, taken from the glasses' own 1:1 screen size as logged by pocket-xr).
-- Not yet checked on the glasses: whether the screens sit level when you look straight ahead (the
-  sensor read 20-25° off level in one test; a 14.5° mount pitch taken from pocket-xr is now applied, tune it with `XR_AURA_MOUNT_PITCH`, and flip its sign if the tilt gets worse), and the picture on the Aura's 1920×1200 panel.
+- The Aura's factory calibration isn't readable over HID, but its control channel (TCP port 52999 on the
+  same USB network link) serves it. On connect the app turns **Spatial Anchor off** (it hurts head tracking)
+  and reads the calibration, which gives the real IMU-to-display tilt, the gyro scale and the lens focal length.
+  Until it arrives, a 14.5° mount pitch estimate is used (`XR_AURA_MOUNT_PITCH` overrides it). Lens-distortion
+  correction stays off: the calibration has no distortion map the app can use.
+- Not yet checked on the glasses: whether the screens now sit level when you look straight ahead (the
+  sensor read 20-25° off level before the mount correction), whether the control-channel messages are accepted
+  by your firmware, and the picture on the Aura's 1920×1200 panel.
 - If the screens look tilted or turn the wrong way, run `scripts/aura-axis-probe.py` while wearing
   the glasses and include its output in an issue.
 

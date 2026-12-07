@@ -221,6 +221,7 @@ public final class GlassesHIDService: @unchecked Sendable {
     private var mcu: IOHIDDevice?
     /// Aura only: the motion stream (TCP over the glasses' USB network link) in place of the HID IMU.
     private var networkIMU: AuraIMUStream?
+    private var auraControl: AuraControlLink?
     private var isConnected: Bool { imu != nil || networkIMU != nil }
     private var model: XRealProtocol.Model?
     private var serial = ""
@@ -442,6 +443,23 @@ public final class GlassesHIDService: @unchecked Sendable {
             return
         }
         networkIMU = stream
+        // Control channel: Spatial Anchor off and the factory calibration (tilt, gyro scale, optics).
+        let control = AuraControlLink(trackingStarted: { [weak self] in self?.streaming ?? false }, log: { [weak self] in self?.log($0) },
+                                      onCorrection: { [weak self, weak stream] c in
+            guard let self, let stream else { return }
+            stream.correction = c
+            if let f = c.focal {
+                var updated = self.cal
+                updated.focalX = f.x; updated.focalY = f.y
+                self.cal = updated
+                self.calLock.withLock { $0 = updated }
+                self.log(String(format: "Aura optics from the factory calibration: fov %.1f°×%.1f°", updated.fovDegrees.x, updated.fovDegrees.y))
+            }
+            // The tilt estimate changed: let the orientation filter settle on the new mount.
+            self.filter.reset(); self.headPredictor.reset(); self.lastDeviceTimestamp = 0
+        })
+        if control.start(on: rl) { auraControl = control }
+        else { log("Couldn't reach the Aura's control channel (port \(AuraControl.port)); Spatial Anchor and calibration are left as they are") }
         lastSampleHostTime = ProcessInfo.processInfo.systemUptime
         let info = DeviceInfo(model: model.name, serial: serial, firmware: firmware, calibration: cal.summary,
                               displayMode: displayMode)
@@ -462,6 +480,7 @@ public final class GlassesHIDService: @unchecked Sendable {
         }
         let hadDevice = isConnected
         networkIMU?.stop(); networkIMU = nil
+        auraControl?.stop(); auraControl = nil
         imu = nil; mcu = nil; model = nil; streaming = false
         poseLock.withLock { $0 = nil }
         rateLock.withLock { $0 = 0 }
